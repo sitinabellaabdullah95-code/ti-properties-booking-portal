@@ -1,3 +1,3 @@
-import {redirect} from 'next/navigation';
-
-export default function ConfirmationDigital(){redirect('/admin/quotation-digital');}
+import ConfirmationPortal from './ConfirmationPortal';
+export const dynamic='force-dynamic';
+export default function ConfirmationDigital(){return <ConfirmationPortal/>;}

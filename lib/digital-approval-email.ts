@@ -30,7 +30,7 @@ export async function notifyDigitalApproval(row:any,message?:{subject:string;tex
   const result=await mail.sendMail({
    from:{name:'TI Properties',address:'tipgroupmarketing@gmail.com'},
    to:'farhana@tiproperties.my',replyTo:'tipgroupmarketing@gmail.com',
-   ...(confirmation?template:message||template),attachments,
+   ...(message||template),attachments,
    disableFileAccess:true,disableUrlAccess:true,
    messageId:`<digital-approval-${row.id}-v${row.revision}@ti-properties-booking-portal.netlify.app>`
   });

@@ -38,6 +38,19 @@ export async function notifyDigitalApproval(row:any,message?:{subject:string;tex
  }catch(e){return (e as {code?:string}).code==='EAUTH'?'failed':'review';}finally{mail.close();}
 }
 
+export async function emailApprovedQuotationCustomer(row:any,recipient:string,approvedPdf:Buffer){
+ const pass=(process.env.GMAIL_APP_PASSWORD||'').replace(/\s/g,'');
+ if(!/^[a-zA-Z]{16}$/.test(pass))return 'unconfigured';
+ const mail=nodemailer.createTransport({host:'smtp.gmail.com',port:465,secure:true,auth:{user:'tipgroupmarketing@gmail.com',pass},connectionTimeout:6000,greetingTimeout:6000,socketTimeout:10000,logger:false,debug:false});
+ const clean=(v:any)=>String(v||'—').replace(/[\r\n]+/g,' ').slice(0,250),escapeHtml=(v:any)=>String(v||'—').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const payload=row.payload||{},values=payload.values||{},contact=clean(String(values.recipient0||'').split(/\r?\n/)[0]),company=clean(row.department||payload.department||values.recipient1||row.customer),eventType=clean(row.event_type),eventDate=/^\d{4}-\d{2}-\d{2}$/.test(row.event_date||'')?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(row.event_date+'T12:00:00Z')):clean(row.event_date),venue=Object.keys(values).filter((key:string)=>/^event1_\d+$/.test(key)).sort().map((key:string)=>values[key]).find(Boolean)||'',pax=Object.keys(values).filter((key:string)=>/^event3_\d+$/.test(key)).sort().map((key:string)=>values[key]).find(Boolean)||'',reference=clean(row.ref),subject='Approved Quotation — '+reference+' — '+company,filename='TIP-DB-'+reference.replace(/[^a-zA-Z0-9-]/g,'-')+'-Approved-Quotation.pdf';
+ const details='<p><b>Reference No.:</b> '+escapeHtml(reference)+'<br><b>Company:</b> '+escapeHtml(company)+'<br><b>Event:</b> '+escapeHtml(eventType)+'<br><b>Date:</b> '+escapeHtml(eventDate)+'<br><b>Venue:</b> '+escapeHtml(venue)+'<br><b>Number of guests:</b> '+escapeHtml(pax)+'</p>';
+ const greeting=contact&&contact!=='—'?'Dear '+contact+',':'Dear Sir / Madam,';
+ const text=[greeting,'','Please find attached the approved quotation for '+company+' for your review.','', 'Reference No.: '+reference,'Event: '+eventType,'Date: '+eventDate,'Venue: '+clean(venue),'Number of guests: '+clean(pax),'','Kindly review the details and let us know if any clarification is required.','','Thank you.','Best regards,','Siti Nabella Abdullah','Executive, Sales','TI Properties Sdn Bhd'].join('\n');
+ const html='<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#172b34"><p>'+escapeHtml(greeting)+'</p><p>Please find attached the approved quotation for '+escapeHtml(company)+' for your review.</p>'+details+'<p>Kindly review the details and let us know if any clarification is required.</p><p>Thank you.<br>Best regards,<br><b>Siti Nabella Abdullah</b><br>Executive, Sales<br>TI Properties Sdn Bhd</p></div>';
+ try{const result=await mail.sendMail({from:{name:'TI Properties',address:'tipgroupmarketing@gmail.com'},to:recipient,replyTo:'tipgroupmarketing@gmail.com',subject,text,html,attachments:[{filename,content:approvedPdf,contentType:'application/pdf'}],disableFileAccess:true,disableUrlAccess:true,messageId:`<approved-quotation-${row.id}-v${row.revision}-${Date.now()}@ti-properties-booking-portal.netlify.app>`});return result.accepted?.some((address:any)=>String(address).toLowerCase()===recipient.toLowerCase())?'accepted':'failed';}catch(e){return (e as {code?:string}).code==='EAUTH'?'failed':'review';}finally{mail.close();}
+}
+
 export async function notifyApprovedEventOrder(row:any){
  const pass=(process.env.GMAIL_APP_PASSWORD||'').replace(/\s/g,'');
  if(!/^[a-zA-Z]{16}$/.test(pass))return 'unconfigured';

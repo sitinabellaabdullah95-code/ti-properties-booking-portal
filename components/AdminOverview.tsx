@@ -52,10 +52,18 @@ export default function AdminOverview() {
 
   const rows = data?.bookings || [];
   const pending = rows.filter(b => b.status === 'pending').length;
+  const confirmed = rows.filter(b => b.status === 'confirmed').length;
   const upcoming = rows.filter(b => b.end_date >= today && b.event_date < addDays(today,7) && !['cancelled','rejected','completed'].includes(b.status))
     .sort((a,b) => (a.event_date+a.start_time).localeCompare(b.event_date+b.start_time));
   const latest = [...rows].sort((a,b) => b.created_at.localeCompare(a.created_at)).slice(0,5);
   const activeGuests = rows.filter(b => activeStatuses.includes(b.status) && b.end_date >= today).reduce((sum,b) => sum+b.pax,0);
+  const statusBreakdown = [
+    {key:'pending',count:rows.filter(b=>b.status==='pending').length,tone:'pending'},
+    {key:'quoted',count:rows.filter(b=>b.status==='quoted').length,tone:'quoted'},
+    {key:'awaiting_payment',count:rows.filter(b=>b.status==='awaiting_payment').length,tone:'payment'},
+    {key:'confirmed',count:confirmed,tone:'confirmed'},
+  ];
+  const statusTotal = statusBreakdown.reduce((sum,item)=>sum+item.count,0);
   const now = new Date().toLocaleString('sv-SE',{timeZone:'Asia/Kuala_Lumpur'}).replace(' ','T');
   const number = new Intl.NumberFormat(locale);
   const showCount = (count:number) => data ? number.format(count) : '—';
@@ -107,6 +115,45 @@ export default function AdminOverview() {
               <p>{tx('Semak permohonan dan urus kelulusan tempahan.','Review requests and manage booking approvals.')}</p>
             </div>
             <Link href="/admin/bookings?status=pending" className={styles.heroAction}>{tx('Semak tempahan','Review bookings')} <span aria-hidden="true">→</span></Link>
+          </section>
+
+          <section className={styles.infographic} aria-labelledby="dashboard-summary">
+            <div className={styles.heading}>
+              <h2 id="dashboard-summary">{tx('Ringkasan tempahan','Booking overview')}</h2>
+              <small>{tx('Tahun ini','This year')}</small>
+            </div>
+            <div className={styles.metrics}>
+              <Link href="/admin/bookings?status=pending" className={styles.metric} data-tone="pending">
+                <span className={styles.metricIcon}><Icon name="check"/></span>
+                <strong>{showCount(pending)}</strong>
+                <span>{tx('Menunggu semakan','Awaiting review')}</span>
+              </Link>
+              <Link href="/admin/calendar" className={styles.metric} data-tone="upcoming">
+                <span className={styles.metricIcon}><Icon name="calendar"/></span>
+                <strong>{showCount(upcoming.length)}</strong>
+                <span>{tx('Dalam 7 hari','Next 7 days')}</span>
+              </Link>
+              <Link href="/admin/bookings?status=confirmed" className={styles.metric} data-tone="confirmed">
+                <span className={styles.metricIcon}><Icon name="document"/></span>
+                <strong>{showCount(confirmed)}</strong>
+                <span>{tx('Disahkan','Confirmed')}</span>
+              </Link>
+              <Link href="/admin/bookings" className={styles.metric} data-tone="guests">
+                <span className={styles.metricIcon}><Icon name="plus"/></span>
+                <strong>{showCount(activeGuests)}</strong>
+                <span>{tx('Tetamu dalam tempahan aktif','Guests in active bookings')}</span>
+              </Link>
+            </div>
+            <div className={styles.statusChart}>
+              <div className={styles.statusHeading}>
+                <strong>{tx('Status tempahan aktif','Active booking status')}</strong>
+                <span>{showCount(statusTotal)} {tx('tempahan','bookings')}</span>
+              </div>
+              <div className={styles.statusBar} role="img" aria-label={statusBreakdown.map(item=>`${statusLabels[item.key]||item.key}: ${item.count}`).join(', ')}>
+                {statusBreakdown.map(item=><span key={item.key} data-tone={item.tone} style={{width:statusTotal?`${item.count/statusTotal*100}%`:'0%'}}/>)}
+              </div>
+              <div className={styles.legend}>{statusBreakdown.map(item=><span key={item.key}><i data-tone={item.tone}/><T>{statusLabels[item.key]||item.key}</T><b>{showCount(item.count)}</b></span>)}</div>
+            </div>
           </section>
 
           <section id="dashboard-menu" aria-labelledby="dashboard-menu-heading">
